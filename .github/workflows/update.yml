@@ -45,10 +45,11 @@ jobs:
 
           ASSET=$(echo "$RELEASE" | jq -r '
             [.assets[]
-              | select(.name | test("x86_64.*\\.AppImage$"; "i"))]
+            | select(.name | test("^Go-Live-.*\\.AppImage$"; "i"))
+            ]
             | first
             | .browser_download_url // empty
-          ')
+            ')
 
           if [ -z "$ASSET" ]; then
             echo "No x86_64 AppImage found."
