@@ -10,12 +10,12 @@
 
 let
   pname = "group-sharescreen";
-  version = "1.1.18"; # UPDATE_VERSION
+  version = "v1.1.18"; # UPDATE_VERSION
 
   sources = {
     x86_64-linux = {
-      url = "URL_DO_APPIMAGE"; # UPDATE_URL
-      hash = "HASH_DO_APPIMAGE"; # UPDATE_HASH
+      url = "https://github.com/Nem-Tudo/group-sharescreen/releases/download/v1.1.18/Go-Live-1.1.18.AppImage"; # UPDATE_URL
+      hash = "sha256-vFhnmt02KFUmO41ZRU3TpG/mh3xqqYv7hw+c0aZASN4="; # UPDATE_HASH
     };
   };
 
