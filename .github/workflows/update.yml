@@ -1,0 +1,84 @@
+
+name: Auto Update Package
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout local repo
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+
+      - name: Check Upstream Release and Update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          UPSTREAM_REPO="Nem-Tudo/group-sharescreen"
+
+          echo "Checking latest release..."
+
+          RELEASE=$(gh api "repos/$UPSTREAM_REPO/releases/latest")
+
+          LATEST_VERSION=$(echo "$RELEASE" | jq -r '.tag_name')
+
+          CURRENT_VERSION=$(grep -oP 'version = "\K[^"]+' package.nix)
+
+          if [ "$LATEST_VERSION" = "$CURRENT_VERSION" ]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          echo "New version: $LATEST_VERSION"
+
+          ASSET=$(echo "$RELEASE" | jq -r '
+            [.assets[]
+              | select(.name | test("x86_64.*\\.AppImage$"; "i"))]
+            | first
+            | .browser_download_url // empty
+          ')
+
+          if [ -z "$ASSET" ]; then
+            echo "No x86_64 AppImage found."
+            exit 1
+          fi
+
+          echo "Selected asset: $ASSET"
+
+          STORE_PATH=$(nix-prefetch-url "$ASSET" --type sha256)
+          NEW_HASH=$(nix hash to-sri --type sha256 "$STORE_PATH")
+
+          echo "Updating package.nix..."
+
+          sed -i \
+            "s|version = \".*\"; # UPDATE_VERSION|version = \"$LATEST_VERSION\"; # UPDATE_VERSION|" \
+            package.nix
+
+          sed -i \
+            "s|url = \".*\"; # UPDATE_URL|url = \"$ASSET\"; # UPDATE_URL|" \
+            package.nix
+
+          sed -i \
+            "s|hash = \".*\"; # UPDATE_HASH|hash = \"$NEW_HASH\"; # UPDATE_HASH|" \
+            package.nix
+
+          nix build
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add package.nix
+          git commit -m "chore: update group-sharescreen to $LATEST_VERSION"
+          git push
